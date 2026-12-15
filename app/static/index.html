@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ML Lab Report Maker — LaTeX PDF Generator</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">TeX</div>
+      <div>
+        <h1>ML Lab Report Maker</h1>
+        <p class="subtitle">Upload Lab Sheet + <code>.ipynb</code> &rarr; LaTeX-Formatted PDF Record</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="aiEnvBadge" class="pill pill-muted hidden">Gemini Key Ready</span>
+      <span id="healthBadge" class="pill pill-muted">Checking LaTeX...</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT COLUMN: INPUTS & UPLOAD -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-head-row">
+          <h2>1. Student Profile</h2>
+          <div class="profile-actions">
+            <button id="saveProfileBtn" type="button" class="link-btn" title="Save current profile in this browser">Save</button>
+            <button id="newProfileBtn" type="button" class="link-btn" title="Create a new student profile">+ New</button>
+            <button id="deleteProfileBtn" type="button" class="link-btn danger-link hidden" title="Delete selected profile">Delete</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="profileSelect">Saved Browser Profiles <span class="hint">(private to your browser)</span></label>
+          <select id="profileSelect"></select>
+        </div>
+        <div class="field">
+          <label for="studentName">Name of Student <span class="req">*</span></label>
+          <input id="studentName" type="text" placeholder="Enter your full name" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="rollNumber">Roll Number <span class="req">*</span></label>
+            <input id="rollNumber" type="text" placeholder="e.g. AM.EN.U4ECE..." />
+          </div>
+          <div class="field">
+            <label for="dateSub">Date of Submission</label>
+            <input id="dateSub" type="text" placeholder="DD/MM/YYYY" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Upload Lab Sheet &amp; Notebooks</h2>
+        <div class="field">
+          <label for="labsheetInput">Lab Sheet File <span class="hint">(PDF, DOCX, TXT, MD)</span></label>
+          <div class="dropzone" id="labsheetDrop">
+            <input id="labsheetInput" type="file" accept=".pdf,.docx,.txt,.md,application/pdf" />
+            <span id="labsheetLabel">Click or drop Lab Sheet file...</span>
+          </div>
+          <div id="labsheetList" class="file-chips"></div>
+        </div>
+
+        <div class="field">
+          <label for="notebookInput">Jupyter Notebook(s) <span class="hint">(.ipynb — select 1 or more, or add one by one)</span></label>
+          <div class="dropzone" id="notebookDrop">
+            <input id="notebookInput" type="file" multiple />
+            <span id="notebookLabel">Click or drop .ipynb file(s)...</span>
+          </div>
+          <div id="notebookList" class="file-chips"></div>
+        </div>
+
+        <div class="ai-box">
+          <label class="checkbox-row">
+            <input id="useAi" type="checkbox" />
+            <span>Auto-write Introduction &amp; Methodology with Gemini AI (optional)</span>
+          </label>
+          <div id="aiKeyWrap" class="field hidden" style="margin-top:8px; margin-bottom:0;">
+            <label for="geminiKey">Gemini API Key <span id="geminiKeyHint" class="hint">(loaded from .env if blank)</span></label>
+            <input id="geminiKey" type="password" placeholder="Optional override if set in .env" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button id="parseAndGenerateBtn" class="btn btn-primary" type="button">
+            Parse &amp; Generate PDF
+          </button>
+          <div class="btn-row">
+            <button id="parseOnlyBtn" class="btn btn-secondary" type="button">Parse &amp; Edit First</button>
+            <button id="appendSheetBtn" class="btn btn-secondary" type="button" title="Add another Lab Sheet + .ipynb to continue sequential page numbering">+ Append Sheet</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>3. Format &amp; Page Settings</h2>
+        <div class="field">
+          <label for="department">Top-Left Header</label>
+          <input id="department" type="text" value="Department of ECE" />
+        </div>
+        <div class="field">
+          <label for="courseTitle">Top-Right Header</label>
+          <input id="courseTitle" type="text" value="23ECE285 -- Machine Learning Lab" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="startPage">Starting Page #</label>
+            <input id="startPage" type="number" min="1" value="1" />
+          </div>
+          <div class="field">
+            <label for="inferenceStyle">Inference Space</label>
+            <select id="inferenceStyle">
+              <option value="blank">Blank Whitespace</option>
+              <option value="ruled">Subtle Ruled Lines</option>
+              <option value="boxed">Framed Blank Box</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="inferenceHeight">Inference Height (cm)</label>
+            <input id="inferenceHeight" type="number" min="3" max="20" step="0.5" value="10" />
+          </div>
+          <div class="field">
+            <label for="codeTheme">Code Style</label>
+            <select id="codeTheme">
+              <option value="academic_gray">Shaded Gray (Academic)</option>
+              <option value="classic_bw">Monochrome Gray</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input id="lineNumbers" type="checkbox" />
+          <span>Show code line numbers</span>
+        </label>
+      </section>
+    </aside>
+
+    <!-- RIGHT COLUMN: EDITOR, PDF PREVIEW, LATEX SOURCE -->
+    <section class="workspace">
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button class="tab active" data-tab="preview" type="button">PDF Preview</button>
+          <button class="tab" data-tab="editor" type="button">Report Content Editor</button>
+          <button class="tab" data-tab="latex" type="button">LaTeX Source (.tex)</button>
+        </div>
+        <div class="workspace-actions">
+          <button id="recompileBtn" class="btn btn-primary btn-sm" type="button" disabled>Recompile PDF</button>
+          <a id="dlPdfBtn" class="btn btn-success btn-sm disabled" href="#" download>Download PDF</a>
+          <a id="dlTexBtn" class="btn btn-outline btn-sm disabled" href="#" download>Download .tex</a>
+          <a id="dlZipBtn" class="btn btn-outline btn-sm disabled" href="#" download>Download .zip</a>
+        </div>
+      </div>
+
+      <div id="statusBanner" class="status-banner hidden"></div>
+
+      <!-- TAB: PDF PREVIEW -->
+      <div id="tab-preview" class="tab-panel active">
+        <div id="previewEmpty" class="empty-state">
+          <div class="empty-icon">PDF</div>
+          <h3>Ready to Build Your ML Lab Report</h3>
+          <p>
+            Create and save your own <strong>Student Profile</strong> (stored locally in your browser),
+            upload your <strong>Lab Sheet</strong> and <strong>.ipynb</strong> file(s), then click
+            <strong>Parse &amp; Generate PDF</strong>.
+          </p>
+          <ul class="guideline-summary">
+            <li>Top header on every page (Department &amp; Course)</li>
+            <li>Centered Lab Sheet # &amp; Title + Student details on Page 1</li>
+            <li>Sequential page numbering &amp; footer (Name / Page # / Roll No) from Page 2+</li>
+            <li>Shaded Python code blocks, console outputs, DataFrame tables &amp; plots</li>
+            <li>Blank handwritten Inference space (never typed)</li>
+          </ul>
+        </div>
+
+        <div id="previewContent" class="hidden">
+          <div class="preview-toolbar">
+            <span id="pageCountInfo" class="pill pill-info">0 pages</span>
+            <div class="view-switch">
+              <button id="viewPagesBtn" class="chip active" type="button">Page Thumbnails</button>
+              <button id="viewEmbedBtn" class="chip" type="button">Native PDF Embed</button>
+            </div>
+          </div>
+          <div id="pageGallery" class="page-gallery"></div>
+          <iframe id="pdfIframe" class="pdf-iframe hidden" title="Compiled PDF"></iframe>
+        </div>
+      </div>
+
+      <!-- TAB: STRUCTURED EDITOR -->
+      <div id="tab-editor" class="tab-panel">
+        <div id="editorEmpty" class="empty-state">
+          <h3>No Report Parsed Yet</h3>
+          <p>Upload a Lab Sheet and/or <code>.ipynb</code> notebook on the left to inspect and edit sections here.</p>
+        </div>
+        <div id="editorContent" class="hidden"></div>
+      </div>
+
+      <!-- TAB: LATEX SOURCE -->
+      <div id="tab-latex" class="tab-panel">
+        <div class="latex-toolbar">
+          <span class="hint">You can inspect or customize the generated <code>report.tex</code> and recompile directly.</span>
+          <button id="compileRawTexBtn" class="btn btn-primary btn-sm" type="button" disabled>Compile Edited LaTeX</button>
+        </div>
+        <textarea id="texEditor" class="tex-editor" spellcheck="false" placeholder="Generated LaTeX source will appear here..."></textarea>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
